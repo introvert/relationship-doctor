@@ -1,0 +1,38 @@
+name: mend
+description: "Mend — a private AI copilot for difficult messages. Before you send it, make it better."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.2.0 <4.0.0"
+  flutter: ">=3.16.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State management
+  flutter_riverpod: ^2.5.1
+
+  # Routing
+  go_router: ^13.2.0
+
+  # HTTP
+  dio: ^5.4.1
+
+  # Secure token storage
+  flutter_secure_storage: ^9.0.0
+
+  # Screenshot picking / upload
+  image_picker: ^1.0.7
+
+  # Icons
+  cupertino_icons: ^1.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+
+flutter:
+  uses-material-design: true
