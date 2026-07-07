@@ -1,0 +1,638 @@
+// Mend — Prisma schema
+// Canonical DDL reference lives in prisma/schema.sql
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── ENUMS ───────────────────────────
+
+enum DefaultMemoryMode {
+  use_once_only
+  ask_each_time
+  save_privately
+}
+
+enum SensitiveMemoryDefault {
+  use_once_only
+  save_privately
+}
+
+enum RelationshipCategory {
+  romantic_partner
+  family
+  parent_child
+  friend
+  roommate
+  boss
+  employee
+  cofounder
+  client
+  ex
+  other
+}
+
+enum SessionSource {
+  web_app
+  ios_app
+  android_app
+  share_sheet
+  browser_extension
+  gmail_addon
+  keyboard_extension
+  slack_personal
+  teams_personal
+}
+
+enum SessionType {
+  reply
+  screenshot
+  voice_vent
+  conversation_prep
+  repair
+  boundary
+  apology
+  understand
+}
+
+enum SessionStatus {
+  active
+  completed
+  archived
+  deleted
+}
+
+enum Goal {
+  de_escalate
+  get_clarity
+  repair
+  hold_boundary
+  say_no
+  take_accountability
+  end_conversation
+}
+
+enum StakesLevel {
+  low
+  medium
+  high
+}
+
+enum SessionMemoryMode {
+  use_once_only
+  ask_each_time
+  save_privately
+  save_to_person
+}
+
+enum RetentionPolicy {
+  delete_after_processing
+  session_only
+  user_saved
+  approved_memory_source
+}
+
+enum InputType {
+  pasted_text
+  screenshot
+  voice_audio
+  voice_transcript
+  typed_context
+}
+
+enum OcrStatus {
+  not_needed
+  pending
+  completed
+  failed
+}
+
+enum OutputType {
+  main
+  adjustment
+  regeneration
+}
+
+enum RecommendedNextMove {
+  reply
+  pause
+  clarify
+  apologize
+  set_boundary
+  de_escalate
+  ask_accountability
+  move_to_live_conversation
+  document
+  do_not_engage
+  seek_support
+}
+
+enum QualityStatus {
+  normal
+  low_confidence
+  user_flagged
+  regenerated
+  hidden
+}
+
+enum OutcomeStatus {
+  better_than_expected
+  okay
+  worse
+  did_not_send
+  still_pending
+}
+
+enum FeedbackCategory {
+  too_harsh
+  too_soft
+  wrong_read
+  too_long
+  not_actionable
+  very_helpful
+  other
+}
+
+enum MemorySuggestionStatus {
+  pending
+  approved
+  edited_and_approved
+  rejected
+  expired
+}
+
+enum Sensitivity {
+  normal
+  sensitive
+  highly_sensitive
+}
+
+enum MemoryType {
+  what_works
+  what_escalates
+  sensitive_topic
+  communication_preference
+  user_pattern
+  relationship_pattern
+  boundary
+  repair_strategy
+  context_fact
+  avoidance
+}
+
+enum MemoryStatus {
+  active
+  archived
+  deleted
+}
+
+enum SubscriptionProvider {
+  stripe
+  apple
+  google
+  manual
+}
+
+enum Plan {
+  free
+  plus
+  pro
+  team
+}
+
+enum SubscriptionStatus {
+  active
+  trialing
+  past_due
+  canceled
+  expired
+}
+
+enum AiPurpose {
+  analyze_session
+  generate_adjustment
+  generate_memory_suggestion
+  ocr_cleanup
+  summarize_session
+}
+
+enum AiStatus {
+  success
+  failed
+  timeout
+  blocked
+}
+
+enum ActorType {
+  user
+  system
+  admin
+  service
+}
+
+enum DataJobType {
+  export
+  delete_sessions
+  delete_memories
+  delete_all
+}
+
+enum DataJobStatus {
+  pending
+  processing
+  completed
+  failed
+}
+
+// ─────────────────────────── MODELS ───────────────────────────
+
+model User {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String    @unique
+  displayName   String?   @map("display_name")
+  magicToken    String?   @map("magic_token")
+  magicTokenExpiresAt DateTime? @map("magic_token_expires_at") @db.Timestamptz(6)
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(6)
+  timezone      String    @default("UTC")
+  status        String    @default("active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  settings      UserSettings?
+  people        Person[]
+  sessions      Session[]
+  memories      Memory[]
+  memorySuggestions MemorySuggestion[]
+  subscriptions Subscription[]
+  usageEvents   UsageEvent[]
+  aiRuns        AiRun[]
+  auditLogs     AuditLog[]
+  dataJobs      DataJob[]
+  outcomes      Outcome[]
+  outputFeedback OutputFeedback[]
+
+  @@index([email])
+  @@map("users")
+}
+
+model UserSettings {
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                  String   @unique @map("user_id") @db.Uuid
+  defaultMemoryMode       DefaultMemoryMode @default(ask_each_time) @map("default_memory_mode")
+  sensitiveMemoryDefault  SensitiveMemoryDefault @default(use_once_only) @map("sensitive_memory_default")
+  defaultInputLanguage    String   @default("en") @map("default_input_language")
+  defaultOutputLanguage   String   @default("en") @map("default_output_language")
+  defaultTone             String?  @map("default_tone")
+  telemetryOptIn          Boolean  @default(true) @map("telemetry_opt_in")
+  autoDeleteScreenshots   Boolean  @default(true) @map("auto_delete_screenshots")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model Person {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                String   @map("user_id") @db.Uuid
+  displayName           String   @map("display_name")
+  relationshipCategory  RelationshipCategory @map("relationship_category")
+  relationshipSubtype   String?  @map("relationship_subtype")
+  pronouns              String?
+  notes                 String?
+  defaultMemoryMode     SessionMemoryMode? @map("default_memory_mode")
+  isArchived            Boolean  @default(false) @map("is_archived")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions Session[]
+  memories Memory[]
+  memorySuggestions MemorySuggestion[]
+
+  @@index([userId])
+  @@index([userId, isArchived])
+  @@map("people")
+}
+
+model Session {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                String   @map("user_id") @db.Uuid
+  personId              String?  @map("person_id") @db.Uuid
+  source                SessionSource?
+  sessionType           SessionType @map("session_type")
+  status                SessionStatus @default(active)
+  selectedGoal          Goal?    @map("selected_goal")
+  stakesLevel           StakesLevel? @map("stakes_level")
+  memoryMode            SessionMemoryMode @default(ask_each_time) @map("memory_mode")
+  retentionPolicy       RetentionPolicy @default(session_only) @map("retention_policy")
+  inputLanguage         String   @default("en") @map("input_language")
+  outputLanguage        String   @default("en") @map("output_language")
+  // Snapshot of the person at session-creation time (privacy: session isolated from later edits)
+  personDisplayNameSnapshot     String? @map("person_display_name_snapshot")
+  personRelationshipCategorySnapshot RelationshipCategory? @map("person_relationship_category_snapshot")
+  personRelationshipSubtypeSnapshot  String? @map("person_relationship_subtype_snapshot")
+  completedAt           DateTime? @map("completed_at") @db.Timestamptz(6)
+  expiresAt             DateTime? @map("expires_at") @db.Timestamptz(6)
+  deletedAt             DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  person  Person?  @relation(fields: [personId], references: [id], onDelete: SetNull)
+  inputs  SessionInput[]
+  outputs SessionOutput[]
+  outcome Outcome?
+  memorySuggestions MemorySuggestion[]
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+  @@index([personId])
+  @@map("sessions")
+}
+
+model SessionInput {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId          String   @map("session_id") @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  inputType          InputType @map("input_type")
+  retentionPolicy    RetentionPolicy @default(session_only) @map("retention_policy")
+  rawText            String?  @map("raw_text")
+  typedContext       String?  @map("typed_context")
+  fileUrl            String?  @map("file_url")
+  ocrStatus          OcrStatus? @map("ocr_status")
+  ocrText            String?  @map("ocr_text")
+  inputHash          String?  @map("input_hash")
+  contentFingerprint String?  @map("content_fingerprint")
+  charCount          Int?     @map("char_count")
+  language           String?
+  expiresAt          DateTime? @map("expires_at") @db.Timestamptz(6)
+  purgedAt           DateTime? @map("purged_at") @db.Timestamptz(6)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([userId])
+  @@map("session_inputs")
+}
+
+model SessionOutput {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId            String   @map("session_id") @db.Uuid
+  userId               String   @map("user_id") @db.Uuid
+  outputType           OutputType @default(main) @map("output_type")
+  adjustmentType       String?  @map("adjustment_type")
+  baseOutputId         String?  @map("base_output_id") @db.Uuid
+  retentionPolicy      RetentionPolicy @default(session_only) @map("retention_policy")
+  qualityStatus        QualityStatus @default(normal) @map("quality_status")
+  // AI Output Contract fields
+  hereIsTheRead        String?  @map("here_is_the_read")
+  theyMayHear          String?  @map("they_may_hear")
+  riskSummary          String?  @map("risk_summary")
+  recommendedNextMove  RecommendedNextMove? @map("recommended_next_move")
+  nextMoveConfidence   Decimal? @map("next_move_confidence") @db.Decimal(4, 3)
+  stakesLevel          StakesLevel? @map("stakes_level")
+  shouldNotSend        Boolean  @default(false) @map("should_not_send")
+  doNotSendReason      String?  @map("do_not_send_reason")
+  bestReply            String?  @map("best_reply")
+  pushbackReply        String?  @map("pushback_reply")
+  variants             Json?   
+  structuredPayload    Json?    @map("structured_payload")
+  modelName            String?  @map("model_name")
+  promptVersion        String?  @map("prompt_version")
+  copiedAt             DateTime? @map("copied_at") @db.Timestamptz(6)
+  selectedAt           DateTime? @map("selected_at") @db.Timestamptz(6)
+  userEditedOutput     String?  @map("user_edited_output")
+  expiresAt            DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  session      Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  memoryRefs   OutputMemoryRef[]
+  feedback     OutputFeedback[]
+
+  @@index([sessionId])
+  @@index([userId])
+  @@map("session_outputs")
+}
+
+model Outcome {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId       String   @unique @map("session_id") @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  outcomeStatus   OutcomeStatus @map("outcome_status")
+  selectedGoal    Goal?    @map("selected_goal")
+  goalAchieved    Boolean? @map("goal_achieved")
+  usedSuggestedReply Boolean? @map("used_suggested_reply")
+  relationshipImpact Int?  @map("relationship_impact")
+  note            String?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("outcomes")
+}
+
+model OutputFeedback {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outputId         String   @map("output_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  rating           Int?
+  feedbackCategory FeedbackCategory? @map("feedback_category")
+  note             String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  output SessionOutput @relation(fields: [outputId], references: [id], onDelete: Cascade)
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([outputId])
+  @@index([userId])
+  @@map("output_feedback")
+}
+
+model MemorySuggestion {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  sessionId        String?  @map("session_id") @db.Uuid
+  personId         String?  @map("person_id") @db.Uuid
+  memoryType       MemoryType @map("memory_type")
+  content          String
+  sensitivity      Sensitivity @default(normal)
+  confidence       Decimal? @db.Decimal(4, 3)
+  status           MemorySuggestionStatus @default(pending)
+  approvedMemoryId String?  @map("approved_memory_id") @db.Uuid
+  expiresAt        DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  person  Person?  @relation(fields: [personId], references: [id], onDelete: SetNull)
+  approvedMemory Memory? @relation("SuggestionApprovedMemory", fields: [approvedMemoryId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([sessionId])
+  @@map("memory_suggestions")
+}
+
+model Memory {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  personId      String?  @map("person_id") @db.Uuid
+  memoryType    MemoryType @map("memory_type")
+  content       String
+  sensitivity   Sensitivity @default(normal)
+  status        MemoryStatus @default(active)
+  sourceSuggestionId String? @map("source_suggestion_id") @db.Uuid
+  usageCount    Int      @default(0) @map("usage_count")
+  lastUsedAt    DateTime? @map("last_used_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  person     Person? @relation(fields: [personId], references: [id], onDelete: SetNull)
+  memoryRefs OutputMemoryRef[]
+  suggestions MemorySuggestion[] @relation("SuggestionApprovedMemory")
+
+  @@index([userId, status])
+  @@index([userId, personId, status])
+  @@map("memories")
+}
+
+model OutputMemoryRef {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outputId  String   @map("output_id") @db.Uuid
+  memoryId  String   @map("memory_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  output SessionOutput @relation(fields: [outputId], references: [id], onDelete: Cascade)
+  memory Memory        @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@unique([outputId, memoryId])
+  @@index([memoryId])
+  @@map("output_memory_refs")
+}
+
+model Subscription {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String   @map("user_id") @db.Uuid
+  provider             SubscriptionProvider
+  plan                 Plan     @default(free)
+  status               SubscriptionStatus @default(active)
+  externalCustomerId   String?  @map("external_customer_id")
+  externalSubscriptionId String? @map("external_subscription_id")
+  currentPeriodStart   DateTime? @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd     DateTime? @map("current_period_end") @db.Timestamptz(6)
+  cancelAtPeriodEnd    Boolean  @default(false) @map("cancel_at_period_end")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("subscriptions")
+}
+
+model UsageEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  eventType     String   @map("event_type")
+  sessionId     String?  @map("session_id") @db.Uuid
+  outputId      String?  @map("output_id") @db.Uuid
+  eventMetadata Json?    @map("event_metadata")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, eventType])
+  @@index([userId, createdAt])
+  @@map("usage_events")
+}
+
+model AiRun {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  sessionId     String?  @map("session_id") @db.Uuid
+  outputId      String?  @map("output_id") @db.Uuid
+  purpose       AiPurpose
+  provider      String
+  modelName     String?  @map("model_name")
+  status        AiStatus
+  promptVersion String?  @map("prompt_version")
+  inputTokens   Int?     @map("input_tokens")
+  outputTokens  Int?     @map("output_tokens")
+  latencyMs     Int?     @map("latency_ms")
+  errorCode     String?  @map("error_code")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([sessionId])
+  @@map("ai_runs")
+}
+
+model AuditLog {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  actorType    ActorType @map("actor_type")
+  actorId      String?  @map("actor_id")
+  action       String
+  targetType   String?  @map("target_type")
+  targetId     String?  @map("target_id")
+  metadata     Json?   
+  ipAddress    String?  @map("ip_address")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, action])
+  @@index([targetType, targetId])
+  @@map("audit_logs")
+}
+
+model DataJob {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  jobType     DataJobType @map("job_type")
+  status      DataJobStatus @default(pending)
+  params      Json?   
+  resultUrl   String?  @map("result_url")
+  error       String?
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("data_jobs")
+}
+
+model PromptVersion {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  version     String
+  purpose     AiPurpose
+  template    String
+  modelName   String?  @map("model_name")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([name, version])
+  @@index([purpose, isActive])
+  @@map("prompt_versions")
+}

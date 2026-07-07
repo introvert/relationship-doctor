@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mend
+      POSTGRES_PASSWORD: mend
+      POSTGRES_DB: mend
+    ports:
+      - '5432:5432'
+    volumes:
+      - mend_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mend -d mend']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://mend:mend@db:5432/mend?schema=public
+      JWT_SECRET: dev-access-secret-change-me
+      JWT_REFRESH_SECRET: dev-refresh-secret-change-me
+      JWT_ACCESS_TTL: 900s
+      JWT_REFRESH_TTL: 30d
+      MAGIC_LINK_TTL: '600'
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: claude-opus-4-8
+      PORT: '3000'
+      STORAGE_DIR: ./storage/uploads
+    ports:
+      - '3000:3000'
+    volumes:
+      - mend_uploads:/app/storage/uploads
+
+volumes:
+  mend_pgdata:
+  mend_uploads:
