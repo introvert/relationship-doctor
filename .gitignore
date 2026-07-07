@@ -1,0 +1,36 @@
+# ---- Node / NestJS backend ----
+backend/node_modules/
+backend/dist/
+backend/build/
+backend/.env
+backend/.env.local
+backend/coverage/
+backend/storage/
+backend/*.log
+backend/prisma/*.db
+
+# ---- Flutter mobile ----
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/build/
+mobile/.pub-cache/
+mobile/.pub/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/ios/Flutter/Flutter.framework
+mobile/ios/Flutter/Flutter.podspec
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/**/GeneratedPluginRegistrant.*
+mobile/**/*.g.dart.lock
+
+# ---- General ----
+.DS_Store
+*.swp
+.idea/
+.vscode/
+*.iml
+node_modules/
+dist/
